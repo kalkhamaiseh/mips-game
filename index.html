@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS3421 — MIPS Control Signal Explorer</title>
+<style>
+:root {
+  --bg: #0d0f1a;
+  --surface: #161829;
+  --card-back: #1e2240;
+  --border: #2a2f52;
+  --text: #e8eaf6;
+  --muted: #6b75a8;
+  --active: #4fc3f7;
+  --gold: #ffd54f;
+  --green: #00e5a0;
+  --red: #ff5252;
+  --purple: #ce93d8;
+  --orange: #ffb74d;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 16px 16px 60px;
+}
+
+/* ── Instruction Picker ── */
+.picker-wrap {
+  max-width: 900px;
+  margin: 0 auto 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 18px;
+}
+.picker-wrap h3 {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+}
+.instr-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.instr-btn {
+  padding: 7px 13px;
+  background: var(--card-back);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-family: 'Courier New', monospace;
+  cursor: pointer;
+  transition: all 0.2s;
+  line-height: 1.35;
+  text-align: left;
+}
+.instr-btn:hover { border-color: var(--active); color: var(--active); background: #0d1526; }
+.instr-btn.active { border-color: var(--gold); color: var(--gold); background: #18140a; }
+.instr-btn .fmt {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-top: 2px;
+  font-weight: 400;
+}
+.instr-btn.active .fmt { color: #9a7c20; }
+
+/* ── Header ── */
+.header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+.header h1 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, #4fc3f7, #ce93d8, #ffd54f);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header .subtitle {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-top: 5px;
+}
+.header .instr-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border: 1.5px solid currentColor;
+}
+
+/* ── Progress ── */
+.progress-wrap {
+  max-width: 600px;
+  margin: 0 auto 24px;
+  text-align: center;
+}
+.progress-label { font-size: 0.82rem; color: var(--muted); margin-bottom: 7px; }
+.progress-bar {
+  height: 7px;
+  background: var(--surface);
+  border-radius: 99px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4fc3f7, #00e5a0);
+  border-radius: 99px;
+  transition: width 0.4s ease;
+  width: 0%;
+}
+
+/* ── Score badge ── */
+.score-wrap {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 13px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  z-index: 10;
+}
+.score-wrap .score-num { color: var(--gold); font-weight: 800; font-size: 0.95rem; }
+
+/* ── Signal cards grid ── */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 12px;
+  max-width: 900px;
+  margin: 0 auto 28px;
+}
+.card-wrap { perspective: 800px; height: 128px; cursor: pointer; }
+.card-wrap.flipped .card-inner { transform: rotateY(180deg); }
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.45s cubic-bezier(.4,.2,.2,1);
+  transform-style: preserve-3d;
+}
+.card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px;
+  border: 1.5px solid var(--border);
+}
+.card-back-face { background: var(--card-back); }
+.card-back-face .lock { font-size: 1.3rem; opacity: 0.5; }
+.card-back-face .sig-name { font-family: 'Courier New', monospace; font-size: 0.95rem; font-weight: 700; color: var(--muted); }
+.card-back-face .tap { font-size: 0.7rem; color: var(--muted); opacity: 0.55; }
+
+.card-front-face {
+  transform: rotateY(180deg);
+  background: var(--surface);
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 12px 14px;
+}
+.card-front-face.on      { border-color: var(--green); background: #0a2018; }
+.card-front-face.off     { border-color: var(--border); opacity: 0.78; }
+.card-front-face.special { border-color: var(--gold);  background: #1f1800; }
+.card-front-face.dontcare{ border-color: #3a3a4a; opacity: 0.6; }
+
+.cf-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 7px;
+}
+.cf-name    { font-family: 'Courier New', monospace; font-size: 0.85rem; font-weight: 700; color: var(--text); }
+.cf-val-on  { font-family: 'Courier New', monospace; font-size: 1rem; font-weight: 800; color: var(--green); }
+.cf-val-off { font-family: 'Courier New', monospace; font-size: 1rem; font-weight: 800; color: var(--muted); }
+.cf-val-sub { font-family: 'Courier New', monospace; font-size: 0.8rem; font-weight: 800; color: var(--gold); }
+.cf-val-dc  { font-family: 'Courier New', monospace; font-size: 0.95rem; font-weight: 800; color: #666; }
+.cf-desc    { font-size: 0.77rem; color: #9ba8c0; line-height: 1.44; }
+
+/* ── Datapath ── */
+.datapath-section {
+  max-width: 900px;
+  margin: 0 auto 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+.datapath-section h2 {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 14px;
+}
+.dp-row {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  gap: 0;
+}
+.dp-box {
+  flex-shrink: 0;
+  min-width: 86px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 2px solid var(--border);
+  background: #12141f;
+  text-align: center;
+  transition: all 0.4s ease;
+}
+.dp-box .dp-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+.dp-box .dp-sub   { font-size: 0.65rem; color: var(--muted); margin-top: 2px; opacity: 0.7; }
+.dp-box.lit       { border-color: var(--active); background: #0d1f33; box-shadow: 0 0 14px rgba(79,195,247,0.2); }
+.dp-box.lit       .dp-label { color: var(--active); }
+.dp-box.lit-green { border-color: var(--green); background: #0a2018; box-shadow: 0 0 14px rgba(0,229,160,0.2); }
+.dp-box.lit-green .dp-label { color: var(--green); }
+.dp-box.lit-orange{ border-color: var(--orange); background: #1f1408; box-shadow: 0 0 14px rgba(255,183,77,0.2); }
+.dp-box.lit-orange .dp-label { color: var(--orange); }
+.dp-box.dim       { opacity: 0.25; border-color: #1e2240; }
+.dp-arrow { flex-shrink: 0; width: 28px; display: flex; align-items: center; justify-content: center; }
+.dp-arrow svg { display: block; }
+
+/* ── Challenge ── */
+.challenge-section {
+  max-width: 900px;
+  margin: 0 auto 20px;
+  background: #0d1526;
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  padding: 22px 24px;
+  display: none;
+}
+.challenge-section.visible { display: block; animation: fadeUp 0.5s ease; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.challenge-section h2 { font-size: 1.05rem; font-weight: 800; color: var(--gold); margin-bottom: 7px; }
+.challenge-section p  { font-size: 0.88rem; color: var(--muted); margin-bottom: 18px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.choice-btn {
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 0.84rem;
+  font-family: 'Courier New', monospace;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+.choice-btn:hover { border-color: var(--gold); background: #1a1500; }
+.choice-btn.correct  { border-color: var(--green); background: #0a2018; color: var(--green); }
+.choice-btn.wrong    { border-color: var(--red); background: #1a0808; color: var(--red); opacity: 0.6; }
+.choice-btn.disabled { pointer-events: none; }
+
+/* ── Answer reveal ── */
+.answer-reveal {
+  max-width: 900px;
+  margin: 0 auto 20px;
+  background: #0a2018;
+  border: 2px solid var(--green);
+  border-radius: 14px;
+  padding: 22px 24px;
+  display: none;
+}
+.answer-reveal.visible { display: block; animation: fadeUp 0.5s ease; }
+.answer-reveal h2 { color: var(--green); font-size: 1.05rem; margin-bottom: 14px; }
+.answer-instr {
+  font-family: 'Courier New', monospace;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #fff;
+  background: #061410;
+  border: 1px solid var(--green);
+  border-radius: 7px;
+  padding: 10px 18px;
+  margin-bottom: 14px;
+}
+.answer-instr .comment { color: var(--muted); font-weight: 400; font-size: 0.9rem; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.step { background: #061410; border: 1px solid #1a3a2a; border-radius: 7px; padding: 11px 13px; }
+.step .step-num { color: var(--green); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+.step .step-txt { font-size: 0.82rem; color: #9baeb8; line-height: 1.5; }
+.step .step-txt strong { color: var(--text); }
+.insight-box {
+  margin-top: 12px;
+  background: #0d1526;
+  border: 1px solid var(--active);
+  border-radius: 8px;
+  padding: 11px 14px;
+  font-size: 0.85rem;
+  color: #9ba8c0;
+  line-height: 1.5;
+}
+.insight-box strong { color: var(--active); }
+
+.retry-btn {
+  margin-top: 16px;
+  padding: 9px 22px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: 0.2s;
+}
+.retry-btn:hover { border-color: var(--active); color: var(--active); }
+
+/* ── Hint ── */
+.hint { max-width: 900px; margin: -20px auto 16px; text-align: center; color: var(--muted); font-size: 0.8rem; }
+
+@media (max-width: 600px) {
+  .choices { grid-template-columns: 1fr; }
+  .steps   { grid-template-columns: 1fr; }
+  .header h1 { font-size: 1.4rem; }
+}
+
+/* ── Canvas embed note ── */
+.embed-note {
+  max-width: 900px;
+  margin: 0 auto 16px;
+  padding: 10px 16px;
+  background: #0d1a26;
+  border: 1px solid #1a3a52;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.embed-note span { flex: 1; }
+.embed-note code {
+  background: var(--card-back);
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: var(--active);
+  font-family: 'Courier New', monospace;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  transition: 0.15s;
+}
+.embed-note code:hover { border-color: var(--active); }
+.embed-note .copied { color: var(--green); }
+</style>
+</head>
+<body>
+
+<div class="score-wrap">🎯 Score: <span class="score-num" id="score">0</span></div>
+
+<!-- Instruction picker -->
+<div class="picker-wrap">
+  <h3>Pick a mystery instruction to decode</h3>
+  <div class="instr-btns" id="instr-btns"></div>
+</div>
+
+<div class="header">
+  <h1>🕵️ Crack the Code</h1>
+  <p class="subtitle">CS3421 · Single-Cycle MIPS Datapath · Control Signal Analysis</p>
+  <div class="instr-badge" id="instr-badge" style="color:#ffd54f;border-color:#ffd54f"></div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-label" id="prog-label">0 of 9 signals decoded</div>
+  <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+</div>
+
+<div class="cards-grid" id="cards-grid"></div>
+<p class="hint" id="hint-txt">👆 Click any card to reveal what that signal is doing</p>
+
+<!-- Datapath visualizer -->
+<div class="datapath-section">
+  <h2>Datapath — active components light up as you decode</h2>
+  <div class="dp-row" id="dp-row">
+    <div class="dp-box" id="dp-pc">   <div class="dp-label">PC</div>         <div class="dp-sub">program counter</div></div>
+    <div class="dp-arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M1 7H19M14 2L21 7L14 12" stroke="#2a2f52" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="dp-box" id="dp-imem"> <div class="dp-label">Inst. Mem</div>  <div class="dp-sub">fetch</div></div>
+    <div class="dp-arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M1 7H19M14 2L21 7L14 12" stroke="#2a2f52" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="dp-box" id="dp-ctrl"> <div class="dp-label">Control</div>    <div class="dp-sub">decode</div></div>
+    <div class="dp-arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M1 7H19M14 2L21 7L14 12" stroke="#2a2f52" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="dp-box" id="dp-regs"> <div class="dp-label">Registers</div>  <div class="dp-sub">read rs/rt</div></div>
+    <div class="dp-arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M1 7H19M14 2L21 7L14 12" stroke="#2a2f52" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="dp-box" id="dp-sext"> <div class="dp-label">Sign-Ext</div>   <div class="dp-sub">immediate</div></div>
+    <div class="dp-arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M1 7H19M14 2L21 7L14 12" stroke="#2a2f52" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="dp-box" id="dp-alu">  <div class="dp-label">ALU</div>         <div class="dp-sub">execute</div></div>
+    <div class="dp-arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M1 7H19M14 2L21 7L14 12" stroke="#2a2f52" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="dp-box" id="dp-dmem"> <div class="dp-label">Data Mem</div>   <div class="dp-sub">load/store</div></div>
+    <div class="dp-arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M1 7H19M14 2L21 7L14 12" stroke="#2a2f52" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="dp-box" id="dp-wb">   <div class="dp-label">Write-back</div> <div class="dp-sub">to register</div></div>
+  </div>
+</div>
+
+<!-- Challenge -->
+<div class="challenge-section" id="challenge">
+  <h2>🔓 All signals decoded — now guess the instruction!</h2>
+  <p>Based on what you've learned from the 9 control signals, which instruction is the CPU executing?</p>
+  <div class="choices" id="choices"></div>
+</div>
+
+<!-- Answer reveal -->
+<div class="answer-reveal" id="answer-reveal">
+  <h2>✅ Decoded — here's the full picture</h2>
+  <div class="answer-instr" id="ans-instr"></div>
+  <div class="steps" id="ans-steps"></div>
+  <div class="insight-box" id="ans-insight"></div>
+  <button class="retry-btn" onclick="resetGame()">↩ Play again with this instruction</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  INSTRUCTION BANK  —  7 instructions, all 9 signals
+// ═══════════════════════════════════════════════════════
+const instructionBank = [
+  // ── 1. add ───────────────────────────────────────────
+  {
+    id:'add', label:'add $rd, $rs, $rt', fmt:'R-format · integer add', color:'#00e5a0',
+    answerInstr:'add $rd, $rs, $rt',
+    answerComment:'// $rd ← $rs + $rt  (R-format)',
+    signals:[
+      {name:'ALUSrc',  value:'0',       kind:'off',      desc:'ALUSrc=0 passes Read data 2 ($rt) directly into the ALU\'s second input. No immediate — both operands come from the register file.', dp:[]},
+      {name:'ALUop',   value:'R-type',  kind:'special',  desc:'ALUop=R-type (binary 10) tells the ALU control to read the funct field. Funct=100000 → the ALU performs addition: $rs + $rt.', dp:['dp-alu']},
+      {name:'RegWrite',value:'1',       kind:'on',       desc:'RegWrite=1 enables the register file\'s write port. The sum ($rs + $rt) is written to register $rd at the end of the cycle.', dp:['dp-wb']},
+      {name:'RegDst',  value:'1',       kind:'on',       desc:'RegDst=1 → write-register MUX selects Inst[15:11] = $rd (R-format). If 0, it would select $rt (I-format).', dp:['dp-regs']},
+      {name:'MemToReg',value:'0',       kind:'off',      desc:'MemToReg=0 → write-back MUX selects the ALU result, not memory data.', dp:[]},
+      {name:'MemRead', value:'0',       kind:'off',      desc:'MemRead=0: data memory read disabled. Register-to-register operation — memory not touched.', dp:['dp-dmem']},
+      {name:'MemWrite',value:'0',       kind:'off',      desc:'MemWrite=0: data memory write disabled. No value is stored to RAM.', dp:[]},
+      {name:'Branch',  value:'0',       kind:'off',      desc:'Branch=0: branch AND gate disabled. PC advances sequentially to PC+4.', dp:[]},
+      {name:'Jump',    value:'0',       kind:'off',      desc:'Jump=0: jump MUX ignores the jump target. Control flows to PC+4.', dp:[]},
+    ],
+    choices:[
+      {text:'add $rd, $rs, $rt\n→ $rd ← $rs + $rt  [R-format]', correct:true},
+      {text:'addi $rt, $rs, imm\n→ $rt ← $rs + sign_ext(imm)', correct:false},
+      {text:'and $rd, $rs, $rt\n→ $rd ← $rs AND $rt  [R-format]', correct:false},
+      {text:'sub $rd, $rs, $rt\n→ $rd ← $rs − $rt  [R-format]', correct:false},
+    ],
+    correctMatch:'$rs + $rt',
+    steps:[
+      {n:'① Fetch',         t:'PC → Instruction Memory → Instruction[31:0]; PC+4 adder runs simultaneously.'},
+      {n:'② Decode',        t:'Rs=Inst[25:21], Rt=Inst[20:16] both read from RegFile; Rd=Inst[15:11] is write target (<strong>RegDst=1</strong>).'},
+      {n:'③ Execute',       t:'<strong>ALUSrc=0</strong> → MUX passes $rt; ALUop=R-type + funct=100000 → ALU adds $rs + $rt.'},
+      {n:'④ Memory — idle', t:'MemRead=0, MemWrite=0 → data memory not accessed.'},
+      {n:'⑤ Write-back',    t:'<strong>MemToReg=0</strong> → ALU result selected; <strong>RegWrite=1</strong> → result → $rd.'},
+      {n:'⑥ PC update',     t:'Branch=0, Jump=0 → PC ← PC+4 (sequential).'},
+    ],
+    insight:'<strong>R-format signature:</strong> RegDst=1 + ALUSrc=0 together = both operands from registers, result into $rd (not $rt).',
+  },
+  // ── 2. and ───────────────────────────────────────────
+  {
+    id:'and', label:'and $rd, $rs, $rt', fmt:'R-format · bitwise AND', color:'#00e5a0',
+    answerInstr:'and $rd, $rs, $rt',
+    answerComment:'// $rd ← $rs AND $rt  (R-format)',
+    signals:[
+      {name:'ALUSrc',  value:'0',       kind:'off',      desc:'ALUSrc=0 passes Read data 2 ($rt) directly into the ALU\'s second input. Both operands from registers.', dp:[]},
+      {name:'ALUop',   value:'R-type',  kind:'special',  desc:'ALUop=R-type tells ALU control to read the funct field. Funct=100100 → bitwise AND: $rs AND $rt.', dp:['dp-alu']},
+      {name:'RegWrite',value:'1',       kind:'on',       desc:'RegWrite=1 enables the write port. The AND result is written to $rd at the end of the cycle.', dp:['dp-wb']},
+      {name:'RegDst',  value:'1',       kind:'on',       desc:'RegDst=1 → write-register MUX selects Inst[15:11] = $rd (R-format). Result goes to $rd, not $rt.', dp:['dp-regs']},
+      {name:'MemToReg',value:'0',       kind:'off',      desc:'MemToReg=0 → write-back MUX selects the ALU result (the AND value), not memory data.', dp:[]},
+      {name:'MemRead', value:'0',       kind:'off',      desc:'MemRead=0: no memory read. This is a register-to-register logical instruction.', dp:['dp-dmem']},
+      {name:'MemWrite',value:'0',       kind:'off',      desc:'MemWrite=0: no memory write. Nothing stored to RAM.', dp:[]},
+      {name:'Branch',  value:'0',       kind:'off',      desc:'Branch=0: branch disabled. PC ← PC+4.', dp:[]},
+      {name:'Jump',    value:'0',       kind:'off',      desc:'Jump=0: jump disabled. PC ← PC+4.', dp:[]},
+    ],
+    choices:[
+      {text:'and $rd, $rs, $rt\n→ $rd ← $rs AND $rt  [R-format]', correct:true},
+      {text:'or $rd, $rs, $rt\n→ $rd ← $rs OR $rt  [R-format]', correct:false},
+      {text:'add $rd, $rs, $rt\n→ $rd ← $rs + $rt  [R-format]', correct:false},
+      {text:'andi $rt, $rs, imm\n→ $rt ← $rs AND zero_ext(imm)', correct:false},
+    ],
+    correctMatch:'$rs AND $rt',
+    steps:[
+      {n:'① Fetch',         t:'PC → Instruction Memory → Instruction[31:0].'},
+      {n:'② Decode',        t:'Rs=Inst[25:21], Rt=Inst[20:16] both read; Rd=Inst[15:11] is write target (<strong>RegDst=1</strong>).'},
+      {n:'③ Execute',       t:'<strong>ALUSrc=0</strong> → MUX passes $rt; ALUop=R-type + funct=100100 → ALU performs $rs AND $rt (bitwise).'},
+      {n:'④ Memory — idle', t:'MemRead=0, MemWrite=0 → data memory not accessed.'},
+      {n:'⑤ Write-back',    t:'<strong>MemToReg=0</strong> → ALU result (AND value); <strong>RegWrite=1</strong> → result → $rd.'},
+      {n:'⑥ PC update',     t:'Branch=0, Jump=0 → PC ← PC+4.'},
+    ],
+    insight:'<strong>and vs add:</strong> Identical control signals — only the funct field differs (100100 vs 100000). The control unit cannot tell them apart; the ALU control does all the work.',
+  },
+  // ── 3. lw ────────────────────────────────────────────
+  {
+    id:'lw', label:'lw $rt, offset($rs)', fmt:'I-format · load word', color:'#4fc3f7',
+    answerInstr:'lw $rt, offset($rs)',
+    answerComment:'// $rt ← Memory[$rs + sign_ext(offset)]',
+    signals:[
+      {name:'ALUSrc',  value:'1',    kind:'on',      desc:'ALUSrc=1 passes the sign-extended offset into the ALU\'s second input. The ALU uses it to compute the effective memory address: $rs + offset.', dp:['dp-sext']},
+      {name:'ALUop',   value:'add',  kind:'special', desc:'ALUop=add: the ALU adds $rs + sign_ext(offset) → effective memory address. The result is an address, not a final data value.', dp:['dp-alu']},
+      {name:'RegWrite',value:'1',    kind:'on',      desc:'RegWrite=1: the value loaded from memory will be written to $rt at the end of the cycle.', dp:['dp-wb']},
+      {name:'RegDst',  value:'0',    kind:'off',     desc:'RegDst=0 → write-register MUX selects Inst[20:16] = $rt (I-format). This is where the loaded data lands.', dp:['dp-regs']},
+      {name:'MemToReg',value:'1',    kind:'on',      desc:'MemToReg=1 → write-back MUX selects data read from memory (NOT the ALU result). The loaded value from RAM goes to $rt.', dp:[]},
+      {name:'MemRead', value:'1',    kind:'on',      desc:'MemRead=1: data memory READ enabled. Loads a 32-bit word from the computed address: Memory[$rs + offset].', dp:['dp-dmem']},
+      {name:'MemWrite',value:'0',    kind:'off',     desc:'MemWrite=0: no store. This is a load, not a sw. Nothing is written to RAM.', dp:[]},
+      {name:'Branch',  value:'0',    kind:'off',     desc:'Branch=0: branch disabled. PC ← PC+4.', dp:[]},
+      {name:'Jump',    value:'0',    kind:'off',     desc:'Jump=0: jump disabled. PC ← PC+4.', dp:[]},
+    ],
+    choices:[
+      {text:'lw $rt, offset($rs)\n→ $rt ← Memory[$rs + offset]', correct:true},
+      {text:'sw $rt, offset($rs)\n→ Memory[$rs + offset] ← $rt', correct:false},
+      {text:'addi $rt, $rs, imm\n→ $rt ← $rs + sign_ext(imm) [no memory]', correct:false},
+      {text:'add $rd, $rs, $rt\n→ $rd ← $rs + $rt  [R-format]', correct:false},
+    ],
+    correctMatch:'$rt ← Memory[$rs + offset]',
+    steps:[
+      {n:'① Fetch',          t:'PC → Instruction Memory → Instruction[31:0].'},
+      {n:'② Decode',         t:'Rs=Inst[25:21] (base reg); $rt=Inst[20:16] (write target, <strong>RegDst=0</strong>); Inst[15:0] → sign-extend.'},
+      {n:'③ Execute',        t:'<strong>ALUSrc=1</strong> → picks sign-ext offset; ALUop=add → $rs + offset = effective address.'},
+      {n:'④ Memory — active',t:'<strong>MemRead=1</strong> → load 32-bit word from computed address; MemWrite=0 → no store.'},
+      {n:'⑤ Write-back',     t:'<strong>MemToReg=1</strong> → memory data selected (not ALU result!); <strong>RegWrite=1</strong> → loaded value → $rt.'},
+      {n:'⑥ PC update',      t:'Branch=0, Jump=0 → PC ← PC+4.'},
+    ],
+    insight:'<strong>lw signature:</strong> MemRead=1 AND MemToReg=1 together uniquely identify lw. The ALU computes an address — it\'s not the value that gets written back.',
+  },
+  // ── 4. sw ────────────────────────────────────────────
+  {
+    id:'sw', label:'sw $rt, offset($rs)', fmt:'I-format · store word', color:'#ffb74d',
+    answerInstr:'sw $rt, offset($rs)',
+    answerComment:'// Memory[$rs + sign_ext(offset)] ← $rt',
+    signals:[
+      {name:'ALUSrc',  value:'1',    kind:'on',       desc:'ALUSrc=1 passes the sign-extended offset into the ALU\'s second input. The ALU computes the store address: $rs + offset.', dp:['dp-sext']},
+      {name:'ALUop',   value:'add',  kind:'special',  desc:'ALUop=add: the ALU adds $rs + sign_ext(offset) to produce the effective store address.', dp:['dp-alu']},
+      {name:'RegWrite',value:'0',    kind:'off',      desc:'RegWrite=0: no register is written. Store instructions put data into memory, not into the register file.', dp:[]},
+      {name:'RegDst',  value:'×',    kind:'dontcare', desc:'RegDst is a don\'t care (×) — since RegWrite=0, the write-register MUX output is never used. Its value doesn\'t matter.', dp:[]},
+      {name:'MemToReg',value:'×',    kind:'dontcare', desc:'MemToReg is a don\'t care (×) — since RegWrite=0, the write-back MUX output is never used. Its value doesn\'t matter.', dp:[]},
+      {name:'MemRead', value:'0',    kind:'off',      desc:'MemRead=0: no memory read. The processor stores a value; it does not load one.', dp:[]},
+      {name:'MemWrite',value:'1',    kind:'on',       desc:'MemWrite=1: data memory WRITE enabled. The value in $rt is stored to Memory[$rs + offset] at the computed address.', dp:['dp-dmem']},
+      {name:'Branch',  value:'0',    kind:'off',      desc:'Branch=0: branch disabled. PC ← PC+4.', dp:[]},
+      {name:'Jump',    value:'0',    kind:'off',      desc:'Jump=0: jump disabled. PC ← PC+4.', dp:[]},
+    ],
+    choices:[
+      {text:'sw $rt, offset($rs)\n→ Memory[$rs + offset] ← $rt', correct:true},
+      {text:'lw $rt, offset($rs)\n→ $rt ← Memory[$rs + offset]', correct:false},
+      {text:'addi $rt, $rs, imm\n→ $rt ← $rs + sign_ext(imm)', correct:false},
+      {text:'beq $rs, $rt, label\n→ if $rs==$rt: PC ← label', correct:false},
+    ],
+    correctMatch:'Memory[$rs + offset] ← $rt',
+    steps:[
+      {n:'① Fetch',           t:'PC → Instruction Memory → Instruction[31:0].'},
+      {n:'② Decode',          t:'Rs=Inst[25:21] (base); $rt=Inst[20:16] (data to store); Inst[15:0] → sign-extend offset.'},
+      {n:'③ Execute',         t:'<strong>ALUSrc=1</strong> → picks sign-ext offset; ALUop=add → $rs + offset = store address.'},
+      {n:'④ Memory — write',  t:'<strong>MemWrite=1</strong> → $rt stored to computed address; MemRead=0 → nothing loaded.'},
+      {n:'⑤ Write-back — none',t:'<strong>RegWrite=0</strong> → register file NOT written. Store instructions never modify registers.'},
+      {n:'⑥ PC update',       t:'Branch=0, Jump=0 → PC ← PC+4.'},
+    ],
+    insight:'<strong>sw signature:</strong> RegWrite=0 is the key — nothing goes back to registers. MemWrite=1 is the defining action. RegDst and MemToReg are don\'t-cares (×).',
+  },
+  // ── 5. addi ──────────────────────────────────────────
+  {
+    id:'addi', label:'addi $rt, $rs, imm', fmt:'I-format · add immediate', color:'#ce93d8',
+    answerInstr:'addi $rt, $rs, imm',
+    answerComment:'// $rt ← $rs + sign_ext(imm)',
+    signals:[
+      {name:'ALUSrc',  value:'1',    kind:'on',      desc:'ALUSrc=1 passes the sign-extended immediate into the ALU\'s second input instead of a register value. This is the defining I-format feature.', dp:['dp-sext']},
+      {name:'ALUop',   value:'add',  kind:'special', desc:'ALUop=add: the ALU performs addition directly — no funct field in I-format. ALU computes $rs + sign_ext(imm).', dp:['dp-alu']},
+      {name:'RegWrite',value:'1',    kind:'on',      desc:'RegWrite=1: the result ($rs + imm) is written to destination register $rt.', dp:['dp-wb']},
+      {name:'RegDst',  value:'0',    kind:'off',     desc:'RegDst=0 → write-register MUX selects Inst[20:16] = $rt (I-format). The result goes to $rt, not $rd.', dp:['dp-regs']},
+      {name:'MemToReg',value:'0',    kind:'off',     desc:'MemToReg=0 → write-back MUX selects the ALU result. This is not a load; memory data is not used.', dp:[]},
+      {name:'MemRead', value:'0',    kind:'off',     desc:'MemRead=0: no memory read. This is a register + immediate arithmetic instruction.', dp:['dp-dmem']},
+      {name:'MemWrite',value:'0',    kind:'off',     desc:'MemWrite=0: no memory write. Nothing stored to RAM.', dp:[]},
+      {name:'Branch',  value:'0',    kind:'off',     desc:'Branch=0: branch disabled. PC ← PC+4.', dp:[]},
+      {name:'Jump',    value:'0',    kind:'off',     desc:'Jump=0: jump disabled. PC ← PC+4.', dp:[]},
+    ],
+    choices:[
+      {text:'addi $rt, $rs, imm\n→ $rt ← $rs + sign_ext(imm)', correct:true},
+      {text:'add $rd, $rs, $rt\n→ $rd ← $rs + $rt  [R-format, RegDst=1]', correct:false},
+      {text:'lw $rt, offset($rs)\n→ $rt ← Memory[$rs + offset]', correct:false},
+      {text:'subi $rt, $rs, imm\n→ $rt ← $rs − sign_ext(imm) [synthetic]', correct:false},
+    ],
+    correctMatch:'$rs + sign_ext(imm)',
+    steps:[
+      {n:'① Fetch',         t:'PC → Instruction Memory → Instruction[31:0].'},
+      {n:'② Decode',        t:'Rs=Inst[25:21]; $rt=Inst[20:16] is both a read reg and write target (<strong>RegDst=0</strong>); Inst[15:0] → sign-extend.'},
+      {n:'③ Execute',       t:'<strong>ALUSrc=1</strong> → MUX picks sign-ext imm; ALUop=add → ALU computes $rs + imm.'},
+      {n:'④ Memory — idle', t:'MemRead=0, MemWrite=0 → data memory not accessed.'},
+      {n:'⑤ Write-back',    t:'<strong>MemToReg=0</strong> → ALU result; <strong>RegWrite=1</strong> → result → $rt.'},
+      {n:'⑥ PC update',     t:'Branch=0, Jump=0 → PC ← PC+4.'},
+    ],
+    insight:'<strong>addi vs lw:</strong> Both I-format with ALUSrc=1, ALUop=add — but lw has MemRead=1 and MemToReg=1. With addi, the ALU result IS the answer; with lw, it\'s just an address.',
+  },
+  // ── 6. beq ───────────────────────────────────────────
+  {
+    id:'beq', label:'beq $rs, $rt, label', fmt:'I-format · branch if equal', color:'#ff5252',
+    answerInstr:'beq $rs, $rt, label',
+    answerComment:'// if ($rs==$rt): PC ← PC+4 + (offset << 2)',
+    signals:[
+      {name:'ALUSrc',  value:'0',    kind:'off',      desc:'ALUSrc=0: both operands from registers — the ALU subtracts $rs − $rt to test for equality. No immediate here.', dp:[]},
+      {name:'ALUop',   value:'sub',  kind:'special',  desc:'ALUop=sub: the ALU subtracts ($rs − $rt). If the result is zero, the Zero flag is set, and the branch may be taken.', dp:['dp-alu']},
+      {name:'RegWrite',value:'0',    kind:'off',      desc:'RegWrite=0: no register is written. Branch instructions only change the PC — they don\'t modify any registers.', dp:[]},
+      {name:'RegDst',  value:'×',    kind:'dontcare', desc:'RegDst is a don\'t care (×) — RegWrite=0, so the write-register MUX output is never used.', dp:[]},
+      {name:'MemToReg',value:'×',    kind:'dontcare', desc:'MemToReg is a don\'t care (×) — RegWrite=0, so the write-back MUX output is never used.', dp:[]},
+      {name:'MemRead', value:'0',    kind:'off',      desc:'MemRead=0: no memory read. Branch compares two registers; it doesn\'t touch data memory.', dp:['dp-dmem']},
+      {name:'MemWrite',value:'0',    kind:'off',      desc:'MemWrite=0: no memory write. Branch doesn\'t store anything.', dp:[]},
+      {name:'Branch',  value:'1',    kind:'on',       desc:'Branch=1: branch AND gate ENABLED. If the ALU Zero flag is 1 (meaning $rs==$rt), then PC ← PC+4 + sign_ext(offset)<<2.', dp:[]},
+      {name:'Jump',    value:'0',    kind:'off',      desc:'Jump=0: unconditional jump disabled. This branch is conditional — it only redirects PC if Zero=1.', dp:[]},
+    ],
+    choices:[
+      {text:'beq $rs, $rt, label\n→ if $rs==$rt: PC ← label', correct:true},
+      {text:'bne $rs, $rt, label\n→ if $rs!=$rt: PC ← label', correct:false},
+      {text:'j label\n→ PC ← jump target (unconditional)', correct:false},
+      {text:'sub $rd, $rs, $rt\n→ $rd ← $rs − $rt  [writes $rd!]', correct:false},
+    ],
+    correctMatch:'$rs==$rt: PC ← label',
+    steps:[
+      {n:'① Fetch',          t:'PC → Instruction Memory → Instruction[31:0].'},
+      {n:'② Decode',         t:'Rs=Inst[25:21], Rt=Inst[20:16] both read; offset=Inst[15:0] → sign-ext; <strong>RegWrite=0</strong> → no write target.'},
+      {n:'③ Execute',        t:'<strong>ALUSrc=0</strong> → MUX passes $rt; ALUop=sub → ALU computes $rs − $rt; sets Zero flag if result=0.'},
+      {n:'④ Memory — idle',  t:'MemRead=0, MemWrite=0 → data memory not accessed.'},
+      {n:'⑤ Write-back — none',t:'<strong>RegWrite=0</strong> → register file not written. Branch doesn\'t modify any register.'},
+      {n:'⑥ PC update',      t:'<strong>Branch=1</strong>: if Zero=1 → PC ← PC+4 + (offset<<2). Otherwise PC ← PC+4.'},
+    ],
+    insight:'<strong>beq signature:</strong> Branch=1 + RegWrite=0 + ALUop=sub. The ALU\'s job here is comparison, not computation. The Zero flag drives the branch decision.',
+  },
+  // ── 7. subi (synthetic) ──────────────────────────────
+  {
+    id:'subi', label:'subi $rt, $rs, imm', fmt:'Synthetic · not real MIPS!', color:'#ffd54f',
+    answerInstr:'subi $rt, $rs, imm',
+    answerComment:'// $rt ← $rs − sign_ext(imm)  [not a real MIPS instruction]',
+    signals:[
+      {name:'ALUSrc',  value:'1',         kind:'on',      desc:'ALUSrc=1 passes the sign-extended immediate into the ALU\'s second input, instead of Read data 2 (register $rt).', dp:['dp-sext']},
+      {name:'ALUop',   value:'force sub', kind:'special', desc:'ALUop=force sub overrides the ALU to subtract regardless of the funct field. The ALU computes: $rs − sign_ext(imm).', dp:['dp-alu']},
+      {name:'RegWrite',value:'1',         kind:'on',      desc:'RegWrite=1: the subtraction result is written to destination register $rt.', dp:['dp-wb']},
+      {name:'RegDst',  value:'0',         kind:'off',     desc:'RegDst=0 → write-register MUX selects Inst[20:16] = $rt (I-format). Result goes to $rt, not $rd.', dp:['dp-regs']},
+      {name:'MemToReg',value:'0',         kind:'off',     desc:'MemToReg=0 → write-back MUX selects the ALU result (the subtracted value). No memory involved.', dp:[]},
+      {name:'MemRead', value:'0',         kind:'off',     desc:'MemRead=0: no memory read. This is a register + immediate arithmetic instruction.', dp:['dp-dmem']},
+      {name:'MemWrite',value:'0',         kind:'off',     desc:'MemWrite=0: no memory write. Nothing stored to RAM.', dp:[]},
+      {name:'Branch',  value:'0',         kind:'off',     desc:'Branch=0: branch disabled. PC ← PC+4 sequentially.', dp:[]},
+      {name:'Jump',    value:'0',         kind:'off',     desc:'Jump=0: jump disabled. PC ← PC+4 sequentially.', dp:[]},
+    ],
+    choices:[
+      {text:'subi $rt, $rs, imm\n→ $rt ← $rs − sign_ext(imm) [synthetic]', correct:true},
+      {text:'sub $rd, $rs, $rt\n→ $rd ← $rs − $rt  [R-format, RegDst=1]', correct:false},
+      {text:'addi $rt, $rs, imm\n→ $rt ← $rs + sign_ext(imm)', correct:false},
+      {text:'lw $rt, offset($rs)\n→ $rt ← Memory[$rs + offset]', correct:false},
+    ],
+    correctMatch:'$rs − sign_ext(imm)',
+    steps:[
+      {n:'① Fetch',         t:'PC → Instruction Memory → Instruction[31:0].'},
+      {n:'② Decode',        t:'Rs=Inst[25:21]; $rt=Inst[20:16] is the write target (<strong>RegDst=0</strong>); Inst[15:0] → sign-extend.'},
+      {n:'③ Execute',       t:'<strong>ALUSrc=1</strong> → MUX picks sign-ext imm; ALUop=force sub → ALU computes $rs − imm.'},
+      {n:'④ Memory — idle', t:'MemRead=0, MemWrite=0 → data memory not accessed.'},
+      {n:'⑤ Write-back',    t:'<strong>MemToReg=0</strong> → ALU result; <strong>RegWrite=1</strong> → result → $rt.'},
+      {n:'⑥ PC update',     t:'Branch=0, Jump=0 → PC ← PC+4.'},
+    ],
+    insight:'<strong>Why synthetic?</strong> MIPS has no subi — use addi with a negative immediate instead. This instruction is constructed to test signal tracing: ALUSrc=1 + force sub + RegDst=0 = I-format subtract.',
+  },
+];
+
+// ═══════════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════════
+let currentIdx = 0;
+let flipped = 0, score = 0, answered = false;
+let signals = [];
+
+// ═══════════════════════════════════════════════════════
+//  BUILD PICKER BUTTONS
+// ═══════════════════════════════════════════════════════
+function buildPicker() {
+  const container = document.getElementById('instr-btns');
+  instructionBank.forEach((instr, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'instr-btn' + (i === 0 ? ' active' : '');
+    btn.innerHTML = `Mystery #${i+1}<span class="fmt">instruction ${i+1} of ${instructionBank.length}</span>`;
+    btn.onclick = () => selectInstruction(i);
+    container.appendChild(btn);
+  });
+}
+
+function selectInstruction(idx) {
+  if (idx === currentIdx && flipped === 0) return;
+  currentIdx = idx;
+  document.querySelectorAll('.instr-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+  resetGame();
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOAD INSTRUCTION
+// ═══════════════════════════════════════════════════════
+function loadInstruction() {
+  const instr = instructionBank[currentIdx];
+  signals = instr.signals;
+
+  // badge
+  const badge = document.getElementById('instr-badge');
+  badge.textContent = `Mystery instruction #${currentIdx+1}`;
+  badge.style.color = '#ffd54f';
+  badge.style.borderColor = '#ffd54f';
+}
+
+// ═══════════════════════════════════════════════════════
+//  BUILD CARDS
+// ═══════════════════════════════════════════════════════
+function buildCards() {
+  const grid = document.getElementById('cards-grid');
+  grid.innerHTML = '';
+  signals.forEach((sig, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'card-wrap';
+    wrap.id = 'card-' + i;
+    wrap.onclick = () => flipCard(i);
+
+    let valHtml;
+    if      (sig.kind === 'on')       valHtml = `<span class="cf-val-on">${sig.value}</span>`;
+    else if (sig.kind === 'special')  valHtml = `<span class="cf-val-sub">${sig.value}</span>`;
+    else if (sig.kind === 'dontcare') valHtml = `<span class="cf-val-dc">${sig.value}</span>`;
+    else                              valHtml = `<span class="cf-val-off">${sig.value}</span>`;
+
+    wrap.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-back-face">
+          <div class="lock">🔒</div>
+          <div class="sig-name">${sig.name}</div>
+          <div class="tap">tap to decode</div>
+        </div>
+        <div class="card-face card-front-face ${sig.kind}">
+          <div class="cf-top">
+            <span class="cf-name">${sig.name} =</span>${valHtml}
+          </div>
+          <div class="cf-desc">${sig.desc}</div>
+        </div>
+      </div>`;
+    grid.appendChild(wrap);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  FLIP CARD
+// ═══════════════════════════════════════════════════════
+function flipCard(i) {
+  const wrap = document.getElementById('card-' + i);
+  if (wrap.classList.contains('flipped')) return;
+  wrap.classList.add('flipped');
+  flipped++;
+  score += 5;
+  updateScore();
+
+  // Light up datapath
+  signals[i].dp.forEach(id => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    if (id === 'dp-sext')  box.className = 'dp-box lit-orange';
+    else if (id === 'dp-alu') box.className = 'dp-box lit-green';
+    else if (id === 'dp-wb')  box.className = 'dp-box lit-green';
+    else if (id === 'dp-dmem') box.className = signals[i].kind === 'off' ? 'dp-box dim' : 'dp-box lit-green';
+    else                       box.className = 'dp-box lit';
+  });
+
+  // Always light fetch path
+  ['dp-pc','dp-imem','dp-ctrl','dp-regs'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b && !b.classList.contains('lit') && !b.classList.contains('lit-green')) b.className = 'dp-box lit';
+  });
+
+  updateProgress();
+  if (flipped === signals.length) unlockChallenge();
+}
+
+// ═══════════════════════════════════════════════════════
+//  PROGRESS
+// ═══════════════════════════════════════════════════════
+function updateProgress() {
+  const pct = (flipped / signals.length) * 100;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-label').textContent =
+    flipped < signals.length
+      ? `${flipped} of ${signals.length} signals decoded`
+      : '✅ All signals decoded!';
+  if (flipped >= 3 && flipped < signals.length)
+    document.getElementById('hint-txt').textContent = `${signals.length - flipped} more to go…`;
+  if (flipped === signals.length)
+    document.getElementById('hint-txt').textContent = '';
+}
+
+// ═══════════════════════════════════════════════════════
+//  UNLOCK CHALLENGE
+// ═══════════════════════════════════════════════════════
+function unlockChallenge() {
+  const ch = document.getElementById('challenge');
+  ch.classList.add('visible');
+  ch.scrollIntoView({ behavior:'smooth', block:'nearest' });
+
+  const instr = instructionBank[currentIdx];
+  const container = document.getElementById('choices');
+  container.innerHTML = '';
+  const shuffled = [...instr.choices].sort(() => Math.random() - 0.5);
+  shuffled.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c.text;
+    btn.onclick = () => selectChoice(btn, c.correct, instr.correctMatch);
+    container.appendChild(btn);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  SELECT CHOICE
+// ═══════════════════════════════════════════════════════
+function selectChoice(btn, isCorrect, correctMatch) {
+  if (answered) return;
+  answered = true;
+  document.querySelectorAll('.choice-btn').forEach(b => {
+    b.classList.add('disabled');
+    if (b === btn) b.classList.add(isCorrect ? 'correct' : 'wrong');
+    else if (b.textContent.includes(correctMatch)) b.classList.add('correct');
+  });
+  if (isCorrect) { score += 20; updateScore(); }
+  setTimeout(() => {
+    buildAnswerReveal();
+    document.getElementById('answer-reveal').classList.add('visible');
+    document.getElementById('answer-reveal').scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }, 700);
+}
+
+// ═══════════════════════════════════════════════════════
+//  BUILD ANSWER REVEAL
+// ═══════════════════════════════════════════════════════
+function buildAnswerReveal() {
+  const instr = instructionBank[currentIdx];
+  const badge = document.getElementById('instr-badge');
+  badge.textContent = `#${currentIdx+1} = ${instr.label}`;
+  badge.style.color = instr.color;
+  badge.style.borderColor = instr.color;
+  document.getElementById('ans-instr').innerHTML =
+    `${instr.answerInstr} <span class="comment">${instr.answerComment}</span>`;
+
+  const stepsEl = document.getElementById('ans-steps');
+  stepsEl.innerHTML = instr.steps.map(s =>
+    `<div class="step"><div class="step-num">${s.n}</div><div class="step-txt">${s.t}</div></div>`
+  ).join('');
+
+  document.getElementById('ans-insight').innerHTML =
+    `🧠 ${instr.insight}`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SCORE
+// ═══════════════════════════════════════════════════════
+function updateScore() {
+  document.getElementById('score').textContent = score;
+}
+
+// ═══════════════════════════════════════════════════════
+//  RESET
+// ═══════════════════════════════════════════════════════
+function resetGame() {
+  flipped = 0; score = 0; answered = false;
+  updateScore();
+  document.getElementById('prog-fill').style.width = '0%';
+  document.getElementById('prog-label').textContent = '0 of 9 signals decoded';
+  document.getElementById('hint-txt').textContent = '👆 Click any card to reveal what that signal is doing';
+  document.getElementById('choices').innerHTML = '';
+  document.getElementById('challenge').classList.remove('visible');
+  document.getElementById('answer-reveal').classList.remove('visible');
+  ['dp-pc','dp-imem','dp-ctrl','dp-regs','dp-sext','dp-alu','dp-dmem','dp-wb'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.className = 'dp-box';
+  });
+  loadInstruction();
+  buildCards();
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+buildPicker();
+loadInstruction();
+buildCards();
+</script>
+</body>
+</html>
