@@ -83,6 +83,8 @@ body {
   font-size: 1.75rem;
   font-weight: 800;
   letter-spacing: -0.5px;
+}
+.header h1 .grad {
   background: linear-gradient(135deg, #4fc3f7, #ce93d8, #ffd54f);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -378,24 +380,69 @@ body {
 }
 .embed-note code:hover { border-color: var(--active); }
 .embed-note .copied { color: var(--green); }
+
+/* ── Mode tabs ── */
+.mode-tabs{max-width:900px;margin:0 auto 14px;display:flex;gap:8px}
+.mode-tab{flex:1;padding:12px 14px;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;color:var(--muted);cursor:pointer;font-family:inherit;font-size:.92rem;font-weight:700;text-align:left;transition:.2s}
+.mode-tab small{display:block;font-weight:400;font-size:.75rem;margin-top:3px}
+.mode-tab:hover{border-color:var(--active)}
+.mode-tab.active{border-color:var(--active);color:var(--text);background:#0d1526}
+
+/* ── Set the Signals mode ── */
+.set-instr{max-width:900px;margin:0 auto 14px;background:var(--surface);border:2px solid var(--gold);border-radius:14px;padding:18px 22px;text-align:center}
+.set-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.set-code{font-family:'Courier New',monospace;font-size:1.6rem;font-weight:800;color:var(--gold);margin:6px 0}
+.set-meaning{font-family:'Courier New',monospace;font-size:.9rem;color:#9ba8c0}
+.set-help{max-width:900px;margin:0 auto 12px;text-align:center;color:var(--muted);font-size:.82rem}
+.set-grid{max-width:900px;margin:0 auto 16px;display:flex;flex-direction:column;gap:8px}
+.set-row{display:grid;grid-template-columns:100px 320px 1fr;gap:14px;align-items:center;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:10px 14px;transition:.2s}
+.set-row.right{border-color:var(--green);background:#0a2018}
+.set-row.wrong{border-color:var(--red);background:#1a0808}
+.set-row.shown{border-color:var(--active);background:#0d1526}
+.set-name{font-family:'Courier New',monospace;font-weight:700}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-width:44px;padding:7px 11px;background:var(--card-back);border:1.5px solid var(--border);border-radius:7px;color:var(--text);font-family:'Courier New',monospace;font-size:.85rem;font-weight:700;cursor:pointer}
+.seg button:hover:not(:disabled){border-color:var(--active)}
+.seg button.sel{border-color:var(--gold);background:#1f1800;color:var(--gold)}
+.seg button:disabled{cursor:default}
+.set-fb{font-size:.78rem;color:#9ba8c0;line-height:1.45}
+.set-fb b.ok{color:var(--green)} .set-fb b.no{color:var(--red)} .set-fb b.ans{color:var(--active)}
+.set-actions{max-width:900px;margin:0 auto 16px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.act-btn{padding:10px 20px;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;font-size:.88rem;cursor:pointer}
+.act-btn.primary{border-color:var(--gold);color:var(--gold);font-weight:700}
+.act-btn:hover:not(:disabled){border-color:var(--active)}
+.act-btn:disabled{opacity:.4;cursor:default}
+.set-result{max-width:900px;margin:0 auto 20px;display:none;border-radius:12px;padding:16px 20px;font-size:.9rem;line-height:1.55}
+.set-result.show{display:block;animation:fadeUp .4s ease}
+.set-result.good{background:#0a2018;border:2px solid var(--green)}
+.set-result.partial{background:#1a1408;border:2px solid var(--orange)}
+.set-result strong{color:var(--active)}
+@media (max-width:700px){.set-row{grid-template-columns:1fr;gap:8px}.mode-tabs{flex-direction:column}}
 </style>
 </head>
 <body>
 
 <div class="score-wrap">🎯 Score: <span class="score-num" id="score">0</span></div>
 
+<!-- Mode tabs -->
+<div class="mode-tabs">
+  <button class="mode-tab active" id="tab-crack" onclick="setMode('crack')">🕵️ Crack the Code<small>See the control signals → name the instruction</small></button>
+  <button class="mode-tab" id="tab-set" onclick="setMode('set')">🎛️ Set the Signals<small>See the instruction → set the control signals</small></button>
+</div>
+
 <!-- Instruction picker -->
 <div class="picker-wrap">
-  <h3>Pick a mystery instruction to decode</h3>
+  <h3 id="picker-h">Pick a mystery instruction to decode</h3>
   <div class="instr-btns" id="instr-btns"></div>
 </div>
 
 <div class="header">
-  <h1>🕵️ Crack the Code</h1>
-  <p class="subtitle">CS3421 · Single-Cycle MIPS Datapath · Control Signal Analysis</p>
+  <h1 id="game-title">🕵️ <span class="grad">Crack the Code</span></h1>
+  <p class="subtitle" id="game-sub">CS3421 · Single-Cycle MIPS Datapath · Read the 9 control signals, then name the instruction</p>
   <div class="instr-badge" id="instr-badge" style="color:#ffd54f;border-color:#ffd54f"></div>
 </div>
 
+<div id="mode-crack">
 <div class="progress-wrap">
   <div class="progress-label" id="prog-label">0 of 9 signals decoded</div>
   <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
@@ -441,6 +488,23 @@ body {
   <div class="insight-box" id="ans-insight"></div>
   <button class="retry-btn" onclick="resetGame()">↩ Play again with this instruction</button>
 </div>
+</div><!-- /mode-crack -->
+
+<div id="mode-set" style="display:none">
+  <div class="set-instr">
+    <div class="set-label">Set the control signals for</div>
+    <div class="set-code" id="set-code"></div>
+    <div class="set-meaning" id="set-meaning"></div>
+  </div>
+  <p class="set-help">Pick a value for each signal. Use <b>×</b> (don't care) when the value can't change the result.</p>
+  <div class="set-grid" id="set-grid"></div>
+  <div class="set-actions">
+    <button class="act-btn primary" id="check-btn" onclick="checkSignals()">✔ Check my answers</button>
+    <button class="act-btn" id="show-btn" onclick="showSetAnswers()">👁 Show answers</button>
+    <button class="act-btn" onclick="resetSet()">↩ Start over</button>
+  </div>
+  <div class="set-result" id="set-result"></div>
+</div><!-- /mode-set -->
 
 <script>
 // ═══════════════════════════════════════════════════════
@@ -683,31 +747,60 @@ const instructionBank = [
 // ═══════════════════════════════════════════════════════
 //  GAME STATE
 // ═══════════════════════════════════════════════════════
-let currentIdx = 0;
+let mode = 'crack';
+// Mystery numbers are shuffled on every page load
+const order = [...instructionBank.keys()];
+for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+let currentIdx = order[0];
 let flipped = 0, score = 0, answered = false;
 let signals = [];
 
 // ═══════════════════════════════════════════════════════
 //  BUILD PICKER BUTTONS
 // ═══════════════════════════════════════════════════════
+function bankIndexFor(pos) { return mode === 'crack' ? order[pos] : pos; }
+
 function buildPicker() {
   const container = document.getElementById('instr-btns');
-  instructionBank.forEach((instr, i) => {
+  container.innerHTML = '';
+  instructionBank.forEach((_, pos) => {
+    const b = bankIndexFor(pos), instr = instructionBank[b];
     const btn = document.createElement('button');
-    btn.className = 'instr-btn' + (i === 0 ? ' active' : '');
-    btn.innerHTML = `Mystery #${i+1}<span class="fmt">instruction ${i+1} of ${instructionBank.length}</span>`;
-    btn.onclick = () => selectInstruction(i);
+    btn.className = 'instr-btn' + (b === currentIdx ? ' active' : '');
+    btn.innerHTML = mode === 'crack'
+      ? `Mystery #${pos+1}<span class="fmt">instruction ${pos+1} of ${instructionBank.length}</span>`
+      : `${instr.label}<span class="fmt">${instr.fmt}</span>`;
+    btn.onclick = () => selectInstruction(b);
     container.appendChild(btn);
   });
 }
 
-function selectInstruction(idx) {
-  if (idx === currentIdx && flipped === 0) return;
-  currentIdx = idx;
-  document.querySelectorAll('.instr-btn').forEach((b, i) => {
-    b.classList.toggle('active', i === idx);
+function selectInstruction(b) {
+  currentIdx = b;
+  document.querySelectorAll('.instr-btn').forEach((btn, pos) => {
+    btn.classList.toggle('active', bankIndexFor(pos) === b);
   });
-  resetGame();
+  if (mode === 'crack') resetGame(); else resetSet();
+}
+
+// ═══════════════════════════════════════════════════════
+//  MODE SWITCH
+// ═══════════════════════════════════════════════════════
+function setMode(m) {
+  mode = m;
+  document.getElementById('tab-crack').classList.toggle('active', m === 'crack');
+  document.getElementById('tab-set').classList.toggle('active', m === 'set');
+  document.getElementById('mode-crack').style.display = m === 'crack' ? '' : 'none';
+  document.getElementById('mode-set').style.display   = m === 'set'   ? '' : 'none';
+  document.getElementById('game-title').innerHTML = m === 'crack' ? '🕵️ <span class="grad">Crack the Code</span>' : '🎛️ <span class="grad">Set the Signals</span>';
+  document.getElementById('game-sub').textContent = m === 'crack'
+    ? 'CS3421 · Single-Cycle MIPS Datapath · Read the 9 control signals, then name the instruction'
+    : 'CS3421 · Single-Cycle MIPS Datapath · You get the instruction: set all 9 control signals';
+  document.getElementById('picker-h').textContent = m === 'crack'
+    ? 'Pick a mystery instruction to decode' : 'Pick an instruction to set up';
+  currentIdx = m === 'crack' ? order[0] : 0;
+  buildPicker();
+  if (m === 'crack') resetGame(); else resetSet();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -719,9 +812,15 @@ function loadInstruction() {
 
   // badge
   const badge = document.getElementById('instr-badge');
-  badge.textContent = `Mystery instruction #${currentIdx+1}`;
-  badge.style.color = '#ffd54f';
-  badge.style.borderColor = '#ffd54f';
+  if (mode === 'crack') {
+    badge.textContent = `Mystery instruction #${order.indexOf(currentIdx)+1}`;
+    badge.style.color = '#ffd54f';
+    badge.style.borderColor = '#ffd54f';
+  } else {
+    badge.textContent = instr.fmt;
+    badge.style.color = instr.color;
+    badge.style.borderColor = instr.color;
+  }
 }
 
 // ═══════════════════════════════════════════════════════
@@ -854,7 +953,7 @@ function selectChoice(btn, isCorrect, correctMatch) {
 function buildAnswerReveal() {
   const instr = instructionBank[currentIdx];
   const badge = document.getElementById('instr-badge');
-  badge.textContent = `#${currentIdx+1} = ${instr.label}`;
+  badge.textContent = `#${order.indexOf(currentIdx)+1} = ${instr.label}`;
   badge.style.color = instr.color;
   badge.style.borderColor = instr.color;
   document.getElementById('ans-instr').innerHTML =
@@ -898,11 +997,127 @@ function resetGame() {
 }
 
 // ═══════════════════════════════════════════════════════
+//  SET THE SIGNALS MODE
+// ═══════════════════════════════════════════════════════
+const ALUOP_OPTS = [['00','add (00)'], ['01','sub (01)'], ['10','R-type (10)']];
+const BIN_OPTS   = [['0','0'], ['1','1'], ['×','×']];
+const SIG_HINT = {
+  ALUSrc:   "Is the ALU's second input a register ($rt) or the sign-extended immediate?",
+  ALUop:    'Must the ALU add, subtract, or look at the funct field?',
+  RegWrite: 'Does this instruction write a result into a register?',
+  RegDst:   'Which field names the destination register: rt (I-format) or rd (R-format)?',
+  MemToReg: 'Does the value written back come from the ALU or from data memory?',
+  MemRead:  'Does this instruction read from data memory?',
+  MemWrite: 'Does this instruction write to data memory?',
+  Branch:   'Can this instruction change the PC based on a comparison?',
+  Jump:     'Is this an unconditional jump?',
+};
+let picks = [], rowDone = [], attempts = 0, revealed = false;
+
+function expectedVal(sig) {
+  if (sig.name === 'ALUop') return {'R-type':'10', 'add':'00', 'sub':'01', 'force sub':'01'}[sig.value];
+  return sig.value;
+}
+function optsFor(sig) { return sig.name === 'ALUop' ? ALUOP_OPTS : BIN_OPTS; }
+
+function resetSet() {
+  score = 0; updateScore();
+  loadInstruction();
+  const I = instructionBank[currentIdx];
+  signals = I.signals;
+  document.getElementById('set-code').textContent = I.label;
+  document.getElementById('set-meaning').textContent = I.answerComment.replace(/^\/\/\s*/, '');
+  picks = signals.map(() => null); rowDone = signals.map(() => false);
+  attempts = 0; revealed = false;
+  document.getElementById('set-grid').innerHTML = signals.map((sg, i) => `
+    <div class="set-row" id="row-${i}">
+      <div class="set-name">${sg.name}</div>
+      <div class="seg">${optsFor(sg).map(([v, l]) => `<button data-v="${v}" onclick="pickSig(${i},'${v}')">${l}</button>`).join('')}</div>
+      <div class="set-fb" id="fb-${i}"></div>
+    </div>`).join('');
+  document.getElementById('set-result').className = 'set-result';
+  document.getElementById('check-btn').disabled = false;
+  document.getElementById('show-btn').disabled = false;
+}
+
+function pickSig(i, v) {
+  if (rowDone[i] || revealed) return;
+  picks[i] = v;
+  const row = document.getElementById('row-' + i);
+  row.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === v));
+  row.className = 'set-row';
+  document.getElementById('fb-' + i).innerHTML = '';
+}
+
+function lockRow(i) { document.querySelectorAll(`#row-${i} button`).forEach(b => b.disabled = true); }
+
+function showResult(cls, html) {
+  const r = document.getElementById('set-result');
+  r.className = 'set-result show ' + cls;
+  r.innerHTML = html;
+}
+
+function checkSignals() {
+  if (revealed) return;
+  const left = picks.filter((p, i) => p === null && !rowDone[i]).length;
+  if (left) { showResult('partial', `Pick a value for every signal first (${left} left).`); return; }
+  attempts++;
+  const I = instructionBank[currentIdx];
+  let right = 0;
+  signals.forEach((sg, i) => {
+    if (rowDone[i]) { right++; return; }
+    const exp = expectedVal(sg), p = picks[i];
+    const row = document.getElementById('row-' + i), fb = document.getElementById('fb-' + i);
+    const ok = exp === '×' || p === exp;
+    if (ok) {
+      rowDone[i] = true; right++; lockRow(i);
+      score += attempts === 1 ? 10 : 5;
+      row.className = 'set-row right';
+      fb.innerHTML = (exp === '×' && p !== '×')
+        ? `<b class="ok">✓ Accepted.</b> This is a don't care: RegWrite=0, so the value is never used. × is the best answer.`
+        : `<b class="ok">✓ Correct.</b> ${sg.desc}`;
+    } else {
+      row.className = 'set-row wrong';
+      fb.innerHTML = p === '×'
+        ? `<b class="no">✗ This one does matter here.</b> Hint: ${SIG_HINT[sg.name]}`
+        : `<b class="no">✗ Not quite.</b> Hint: ${SIG_HINT[sg.name]}`;
+    }
+  });
+  if (right === signals.length) {
+    if (attempts === 1) score += 20;
+    document.getElementById('check-btn').disabled = true;
+    document.getElementById('show-btn').disabled = true;
+    showResult('good', `🎉 <b>All ${signals.length} signals correct${attempts === 1 ? ' on the first try (+20 bonus)' : ` in ${attempts} tries`}!</b><br>🧠 ${I.insight}<br><span style="color:var(--muted)">Pick another instruction above to keep going.</span>`);
+  } else {
+    showResult('partial', `<b>${right} of ${signals.length} correct.</b> Change the red ones and check again. Signals fixed on a later try earn 5 points instead of 10.`);
+  }
+  updateScore();
+}
+
+function showSetAnswers() {
+  if (revealed) return;
+  revealed = true;
+  const I = instructionBank[currentIdx];
+  signals.forEach((sg, i) => {
+    if (rowDone[i]) return;
+    const exp = expectedVal(sg);
+    const row = document.getElementById('row-' + i);
+    row.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === exp));
+    lockRow(i);
+    row.className = 'set-row shown';
+    const label = optsFor(sg).find(([v]) => v === exp)[1];
+    document.getElementById('fb-' + i).innerHTML = `<b class="ans">Answer: ${label}.</b> ${sg.desc}`;
+  });
+  document.getElementById('check-btn').disabled = true;
+  document.getElementById('show-btn').disabled = true;
+  showResult('partial', `Answers shown in blue. No points for those signals.<br>🧠 ${I.insight}<br><span style="color:var(--muted)">Click <b>Start over</b> to try this one again, or pick another instruction.</span>`);
+}
+
+// ═══════════════════════════════════════════════════════
 //  INIT
 // ═══════════════════════════════════════════════════════
 buildPicker();
-loadInstruction();
-buildCards();
+resetGame();
 </script>
 </body>
 </html>

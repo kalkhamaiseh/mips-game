@@ -1,6 +1,9 @@
 # Crack the Code: MIPS Control Signal Explorer
 
-An interactive practice game for **CS3421 (Computer Architecture)**. Students decode the 9 control signals of a single-cycle MIPS datapath, then work out which instruction the CPU is running.
+An interactive practice game for **CS3421 (Computer Architecture)** about the 9 control signals of a single-cycle MIPS datapath. It has two modes, which students switch between with the tabs at the top:
+
+- **🕵️ Crack the Code** (signals → instruction): students see the control signals and work out which instruction it is.
+- **🎛️ Set the Signals** (instruction → signals): students see the instruction and set all 9 control signals themselves.
 
 The whole game is one self-contained HTML file. It needs no internet connection, no installation and no account.
 
@@ -8,16 +11,32 @@ The whole game is one self-contained HTML file. It needs no internet connection,
 
 ## How to play
 
-1. Pick a **Mystery** instruction (#1 to #7) at the top of the page.
+### 🕵️ Crack the Code (signals → instruction)
+
+1. Pick a **Mystery** instruction (#1 to #7). The numbers are shuffled each time the page loads, so students can't memorize which number is which.
 2. Click each of the 9 signal cards to reveal its value and what it does:
    `ALUSrc`, `ALUop`, `RegWrite`, `RegDst`, `MemToReg`, `MemRead`, `MemWrite`, `Branch`, `Jump`
 3. As cards flip, the parts of the datapath that the instruction uses light up.
 4. After all 9 cards are flipped, choose which instruction it is from 4 options.
 5. The answer screen shows the instruction and a 6-step trace through the datapath (fetch, decode, execute, memory, write-back, PC update), plus one key idea to remember.
 
-**Scoring:** 5 points per card flipped, 20 points for a correct guess. The score resets when a student switches instructions.
+**Scoring:** 5 points per card flipped, 20 points for a correct guess.
 
-**Card colors:**
+### 🎛️ Set the Signals (instruction → signals)
+
+1. Pick an instruction. Here the instruction is shown by name.
+2. For each signal, choose **0**, **1** or **×** (don't care). For `ALUop`, choose **add (00)**, **sub (01)** or **R-type (10)**.
+3. Click **Check my answers**:
+   - Correct signals turn green and show an explanation.
+   - Wrong signals turn red and show a hint, but **not** the answer, so students have to think it through and try again.
+   - For a don't-care signal, any value is accepted, but the game points out that × is the best answer.
+4. **Show answers** fills in the rest in blue, with no points for those signals.
+
+**Scoring:** 10 points per signal right on the first check, 5 points per signal fixed on a later check, and a 20-point bonus for getting all 9 right on the first check (110 points maximum).
+
+In both modes, the score resets when a student switches instructions or modes.
+
+**Card colors (Crack the Code):**
 
 | Color | Meaning |
 |---|---|
@@ -57,17 +76,21 @@ Canvas removes scripts from its own pages, so the file has to be hosted on a web
 
 ## Instructor reference: answer key
 
-| # | Instruction | Format | ALUSrc | ALUop | RegWrite | RegDst | MemToReg | MemRead | MemWrite | Branch | Jump |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | `add $rd, $rs, $rt` | R | 0 | R-type (funct 100000) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
-| 2 | `and $rd, $rs, $rt` | R | 0 | R-type (funct 100100) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
-| 3 | `lw $rt, offset($rs)` | I | 1 | add | 1 | 0 | 1 | 1 | 0 | 0 | 0 |
-| 4 | `sw $rt, offset($rs)` | I | 1 | add | 0 | × | × | 0 | 1 | 0 | 0 |
-| 5 | `addi $rt, $rs, imm` | I | 1 | add | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 6 | `beq $rs, $rt, label` | I | 0 | sub | 0 | × | × | 0 | 0 | 1 | 0 |
-| 7 | `subi $rt, $rs, imm` | I* | 1 | force sub | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+Mystery numbers in Crack the Code are shuffled on each page load, so this key lists the instructions by name.
+
+| Instruction | Format | ALUSrc | ALUop | RegWrite | RegDst | MemToReg | MemRead | MemWrite | Branch | Jump |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add $rd, $rs, $rt` | R | 0 | R-type (funct 100000) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `and $rd, $rs, $rt` | R | 0 | R-type (funct 100100) | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `lw $rt, offset($rs)` | I | 1 | add | 1 | 0 | 1 | 1 | 0 | 0 | 0 |
+| `sw $rt, offset($rs)` | I | 1 | add | 0 | × | × | 0 | 1 | 0 | 0 |
+| `addi $rt, $rs, imm` | I | 1 | add | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `beq $rs, $rt, label` | I | 0 | sub | 0 | × | × | 0 | 0 | 1 | 0 |
+| `subi $rt, $rs, imm` | I* | 1 | force sub | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 \* `subi` is **not a real MIPS instruction**. It is included on purpose to test whether students can trace signals for an instruction they haven't memorized. In real MIPS code, you use `addi` with a negative immediate.
+
+In Set the Signals, `ALUop` uses the 2-bit codes from the textbook: add = 00, subtract = 01, R-type (use the funct field) = 10. Both `beq` and `subi` use 01.
 
 Signal values follow the single-cycle datapath in Patterson & Hennessy, *Computer Organization and Design*, Chapter 4.
 
@@ -94,7 +117,7 @@ Open the HTML file in a text editor and find `const instructionBank = [`. Each i
 - `dp` lists the datapath boxes to light up: `dp-regs`, `dp-sext`, `dp-alu`, `dp-dmem`, `dp-wb`.
 - `correctMatch` must appear in the correct choice's text and **in no other choice**. Otherwise a wrong answer will highlight two choices as correct.
 
-The picker buttons and mystery numbers update on their own when you add an instruction.
+The picker buttons, mystery numbers and both game modes pick up a new instruction on their own. For Set the Signals, `ALUop` values must be one of `R-type`, `add`, `sub` or `force sub` so the game can match them to the 2-bit codes.
 
 ---
 
